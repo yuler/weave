@@ -1,0 +1,35 @@
+# Environment variables & secrets
+.env
+.env.*
+*.env
+deploy/*.env
+!*.env.example
+!deploy/*.env.example
+
+# Data & database files
+data/**
+!data/.gitkeep
+server/data/**
+!server/data/.gitkeep
+server/data/*.db*
+server/data/*.sqlite*
+server/data/uploads/
+tmp/
+*.hex
+*.bak*
+
+# Go build artifacts
+server/weave-server
+server/weave
+
+# Node / Web build artifacts
+node_modules/
+scripts/node_modules/
+web/node_modules/
+web/dist/
+web/.pnpm-store/
+.DS_Store
+*.log
+
+# Misc
+TODO.md

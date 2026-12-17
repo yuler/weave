@@ -1,0 +1,34 @@
+ARG DOCKER_REGISTRY=
+FROM ${DOCKER_REGISTRY}golang:alpine AS builder
+
+WORKDIR /app
+
+ARG GOPROXY=https://goproxy.cn,direct
+ENV GOPROXY=${GOPROXY}
+
+COPY server/go.mod server/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+COPY server/ ./
+COPY DESIGN.md ./DESIGN.md
+
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /weave-server .
+
+FROM ${DOCKER_REGISTRY}alpine:3.20
+
+RUN apk add --no-cache ca-certificates wget tzdata sqlite
+
+WORKDIR /app
+
+COPY --from=builder /weave-server ./weave-server
+COPY --from=builder /app/DESIGN.md ./DESIGN.md
+
+EXPOSE 8080
+
+ENV SERVER_PORT=8080
+ENV DATABASE_PATH=/data/weave.db
+
+CMD ["./weave-server"]

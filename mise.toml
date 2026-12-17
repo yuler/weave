@@ -1,0 +1,94 @@
+[tools]
+go = "1.27.0"
+node = "26"
+pnpm = "11.21.0"
+gum = "latest"
+
+[env]
+_.file = ".env"
+
+# ==============================================
+# Dependency Installation Tasks
+# ==============================================
+[tasks."web:deps"]
+description = "Install web frontend dependencies"
+dir = "web"
+run = "pnpm install"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.modules.yaml"]
+
+[tasks."server:deps"]
+description = "Download Go backend module dependencies"
+dir = "server"
+run = "go mod download"
+sources = ["go.mod", "go.sum"]
+
+[tasks.deps]
+description = "Install all project dependencies (web & server)"
+depends = ["web:deps", "server:deps"]
+
+# ==============================================
+# Development Server Tasks
+# ==============================================
+[tasks."web:dev"]
+description = "Start Vite frontend dev server"
+dir = "web"
+run = "pnpm dev"
+
+[tasks."server:dev"]
+description = "Start Go backend dev server"
+dir = "server"
+run = "go run ."
+
+[tasks.dev]
+description = "Start development environment with port conflict checking"
+run = "bash scripts/dev.sh"
+
+# ==============================================
+# Build Tasks
+# ==============================================
+[tasks."web:build"]
+description = "Build web frontend production bundle"
+dir = "web"
+run = "pnpm build"
+
+[tasks."server:build"]
+description = "Build Go backend binary"
+dir = "server"
+run = "go build -o weave ."
+
+[tasks.build]
+description = "Build both web and server production artifacts"
+depends = ["web:build", "server:build"]
+
+# ==============================================
+# Deployment Tasks
+# ==============================================
+[tasks.deploy]
+description = "完整蓝绿部署到内网服务器（backend + web）"
+run = "./scripts/deploy.sh all"
+
+[tasks."deploy:web"]
+description = "仅部署前端到内网服务器（原地更新活跃组，不切换 nginx）"
+run = "./scripts/deploy.sh web"
+
+[tasks."deploy:server"]
+description = "仅部署后端到内网服务器（原地更新活跃组，不切换 nginx）"
+run = "./scripts/deploy.sh server"
+
+[tasks."db:sync-from-prod"]
+description = "从生产环境同步 SQLite 数据库到本地"
+run = "./scripts/sync-production-db.sh"
+
+[tasks."db:seed"]
+description = "用 Markdown 源文件重 seed 本地文档（默认 welcome + tmesh，覆盖写入）"
+run = "./scripts/db-seed.sh all"
+
+[tasks."db:seed:welcome"]
+description = "仅重 seed 欢迎指南（scripts/seed-welcome.md -> doc-welcome）"
+run = "./scripts/db-seed.sh welcome"
+
+[tasks."db:seed:tmesh"]
+description = "仅重 seed 协同架构设计文档（scripts/seed-tmesh.md -> doc-tmesh-migration）"
+run = "./scripts/db-seed.sh tmesh"
+

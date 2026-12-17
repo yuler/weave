@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env*
+deploy/*.env
+!deploy/*.env.example
+data
+server/data
+server/weave-server
+server/weave
+web/node_modules
+web/dist
+web/.pnpm-store
+scripts/node_modules
+*.log
+tmp

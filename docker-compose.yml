@@ -1,0 +1,135 @@
+# Weave 内网容器化部署（蓝绿部署）
+# 推荐：本地构建并部署到服务器 → ./scripts/deploy.sh
+# SQLite 数据保存在 ./data 目录，更新镜像时持久化不丢失
+
+services:
+  nginx-gateway:
+    image: ${WEAVE_NGINX_GATEWAY_IMAGE:-nginx:1.27-alpine}
+    container_name: weave-nginx-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8011}:80"
+    volumes:
+      - ./nginx:/etc/nginx:ro
+    networks:
+      - weave
+
+  # =========================================================================
+  # Blue Group
+  # =========================================================================
+  backend-blue:
+    image: ${WEAVE_BACKEND_IMAGE_BLUE:-weave-backend:${IMAGE_TAG_BLUE:-latest}}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY:-}
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    container_name: weave-backend-blue
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      APP_ENV: ${APP_ENV:-production}
+      SERVER_PORT: 8080
+      DATABASE_PATH: /data/weave.db
+      JWT_SECRET: ${JWT_SECRET:-weave-super-secret-key-change-in-production}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      TIMEWAY_API_URL: ${TIMEWAY_API_URL:-}
+      TIMEWAY_WEB_URL: ${TIMEWAY_WEB_URL:-${VITE_TIMEWAY_WEB_URL:-}}
+      SSO_SHARED_SECRET: ${SSO_SHARED_SECRET:-}
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      - weave
+    profiles:
+      - blue
+
+  web-blue:
+    image: ${WEAVE_WEB_IMAGE_BLUE:-weave-web:${IMAGE_TAG_BLUE:-latest}}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY:-}
+    container_name: weave-web-blue
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST: backend-blue
+    depends_on:
+      backend-blue:
+        condition: service_healthy
+    networks:
+      - weave
+    profiles:
+      - blue
+
+  # =========================================================================
+  # Green Group
+  # =========================================================================
+  backend-green:
+    image: ${WEAVE_BACKEND_IMAGE_GREEN:-weave-backend:${IMAGE_TAG_GREEN:-latest}}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY:-}
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    container_name: weave-backend-green
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      APP_ENV: ${APP_ENV:-production}
+      SERVER_PORT: 8080
+      DATABASE_PATH: /data/weave.db
+      JWT_SECRET: ${JWT_SECRET:-weave-super-secret-key-change-in-production}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      TIMEWAY_API_URL: ${TIMEWAY_API_URL:-}
+      TIMEWAY_WEB_URL: ${TIMEWAY_WEB_URL:-${VITE_TIMEWAY_WEB_URL:-}}
+      SSO_SHARED_SECRET: ${SSO_SHARED_SECRET:-}
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    networks:
+      - weave
+    profiles:
+      - green
+
+  web-green:
+    image: ${WEAVE_WEB_IMAGE_GREEN:-weave-web:${IMAGE_TAG_GREEN:-latest}}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        DOCKER_REGISTRY: ${DOCKER_REGISTRY:-}
+    container_name: weave-web-green
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST: backend-green
+    depends_on:
+      backend-green:
+        condition: service_healthy
+    networks:
+      - weave
+    profiles:
+      - green
+
+networks:
+  weave:
+    driver: bridge

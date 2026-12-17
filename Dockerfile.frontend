@@ -1,0 +1,22 @@
+ARG DOCKER_REGISTRY=
+FROM ${DOCKER_REGISTRY}node:24-alpine AS builder
+
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+
+COPY web/ ./
+COPY DESIGN.md /DESIGN.md
+
+RUN pnpm build
+
+FROM ${DOCKER_REGISTRY}nginx:1.27-alpine
+
+COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+EXPOSE 80
